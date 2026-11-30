@@ -31,7 +31,7 @@ export class Explorer {
 
 
 	private fileExplorer: ExplorerLeaf;
-	private fileItems: Record<string, FileItem> = {};
+	private fileItems: Record<string, FileItem> | undefined = {};
 	private statusContainter: HTMLElement;
 	private statusText: HTMLElement;
 	private statusIcon: HTMLElement;
@@ -58,14 +58,17 @@ export class Explorer {
 			}, 100));
 		});
 
-		// Register file items
-		this.fileExplorer.view.fileItems = new Proxy(this.fileItems, {
-			set: (target: Record<string, FileItem>, prop: string | symbol, value: FileItem): boolean => {
-				const ret = Reflect.set(target, prop, value);
-				void this.fileItemChanged(value, prop as string);
-				return ret;
-			}
-		});
+		if (this.fileItems) {
+			// Register file items
+			this.fileExplorer.view.fileItems = new Proxy(this.fileItems, {
+				set: (target: Record<string, FileItem>, prop: string | symbol, value: FileItem): boolean => {
+					const ret = Reflect.set(target, prop, value);
+					void this.fileItemChanged(value, prop as string);
+					return ret;
+				}
+			});
+		}
+		
 
 		// Init all file items
 		for (const path in this.fileItems) {
@@ -101,7 +104,7 @@ export class Explorer {
 	private nodeStateChanged(node: SyncNode): void {
 		const path = node.path === "" ? "/" : node.path.slice(1); // remove leading slash
 
-		const item = this.fileItems[path];
+		const item = this.fileItems?.[path];
 		if (item) {
 			this.renderFileItem(item, node.state);
 		}
@@ -226,7 +229,7 @@ export class Explorer {
 	}
 
 	onPluginUnload() {
-		const items: [string, FileItem][] = Object.entries(this.fileItems);
+		const items: [string, FileItem][] = Object.entries(this.fileItems || {});
 		for (const [, item] of items) {
 			if (item.iconWrapper) {
 				item.iconWrapper.remove();
